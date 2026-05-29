@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<title>Task Planner</title>
+
+<style>
+
+body{
+    font-family:Arial;
+    background:linear-gradient(
+        135deg,
+        #0f2027,
+        #203a43,
+        #2c5364
+    );
+
+    color:#eee;
+
+    max-width:900px;
+
+    margin:auto;
+
+    padding:20px;
+}
+
+input,
+button,
+select,
+textarea{
+
+    padding:10px;
+
+    margin:6px 0;
+
+    width:100%;
+
+    font-size:14px;
+
+    border-radius:6px;
+
+    border:none;
+
+    box-sizing:border-box;
+
+}
+
+input,
+select,
+textarea{
+
+    background:#222;
+
+    color:white;
+
+    border:1px solid #333;
+
+}
+
+textarea{
+
+    resize:vertical;
+
+    min-height:80px;
+
+}
+
+button{
+
+    background:#00bcd4;
+
+    font-weight:bold;
+
+    cursor:pointer;
+
+    transition:.2s;
+
+}
+
+button:hover{
+
+    background:#00acc1;
+
+}
+
+h2{
+
+    margin-top:25px;
+
+    border-bottom:1px solid #444;
+
+    padding-bottom:5px;
+
+}
+
+.box{
+
+    background:rgba(
+        0,
+        0,
+        0,
+        .45
+    );
+
+    padding:20px;
+
+    border-radius:10px;
+
+    margin-bottom:20px;
+
+}
+
+.task{
+
+    background:#151515;
+
+    padding:12px;
+
+    border-radius:8px;
+
+    margin-bottom:10px;
+
+    border-left:5px solid #00bcd4;
+
+}
+
+.task h3{
+
+    margin:0 0 5px 0;
+
+    color:#00e5ff;
+
+}
+
+.task small{
+
+    color:#aaa;
+
+}
+
+.complete{
+
+background:#2e7d32;
+
+margin-top:10px;
+
+}
+
+.complete:hover{
+
+background:#388e3c;
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>Task Planner</h1>
+
+
+<div class="box">
+
+<h2>Реєстрація</h2>
+
+<input id="reg_user" placeholder="Username">
+
+<input
+id="reg_pass"
+type="password"
+placeholder="Password">
+
+<button onclick="register()">
+
+Register
+
+</button>
+
+</div>
+
+
+
+<div class="box">
+
+<h2>Авторизація</h2>
+
+<input id="login_user" placeholder="Username">
+
+<input
+id="login_pass"
+type="password"
+placeholder="Password">
+
+<button onclick="login()">
+
+Login
+
+</button>
+
+</div>
+
+
+
+<div class="box">
+
+<h2>Поточний користувач</h2>
+
+<div id="user_info">
+
+Not logged in
+
+</div>
+
+</div>
+
+
+
+<div class="box">
+
+<h2>Створити задачу</h2>
+
+<input
+id="title"
+placeholder="Title">
+
+<textarea
+id="description"
+placeholder="Description">
+
+</textarea>
+
+<input
+id="deadline"
+type="datetime-local">
+
+<select id="priority">
+
+<option value="low">
+
+Low
+
+</option>
+
+<option value="medium">
+
+Medium
+
+</option>
+
+<option value="high">
+
+High
+
+</option>
+
+</select>
+
+<button onclick="createTask()">
+
+Create Task
+
+</button>
+
+</div>
+
+
+
+<div class="box">
+
+<h2>Статистика</h2>
+
+<button onclick="loadStats()">
+
+Load Stats
+
+</button>
+
+<div id="stats">
+
+No data
+
+</div>
+
+</div>
+
+
+
+<div class="box">
+
+<h2>Задачі</h2>
+
+<button onclick="loadTasks()">
+
+Refresh
+
+</button>
+
+<div id="tasks"></div>
+
+</div>
+
+
+
+```html
+<script>
+
+const API = "http://127.0.0.1:8000";
+let TOKEN = null;
+
+
+async function register() {
+
+    const res = await fetch(API + "/auth/register", {
+
+        method: "POST",
+
+        headers: {
+            "Content-Type": "application/json"
+        },
+
+        body: JSON.stringify({
+
+            email: reg_user.value,
+
+            password: reg_pass.value
+
+        })
+
+    });
+
+    alert(
+
+        res.ok
+        ? "Реєстрація успішна"
+        : await res.text()
+
+    );
+
+}
+
+
+
+async function login() {
+
+    const data = new URLSearchParams();
+
+    data.append(
+        "username",
+        login_user.value
+    );
+
+    data.append(
+        "password",
+        login_pass.value
+    );
+
+    const res = await fetch(
+
+        API + "/auth/login",
+
+        {
+
+            method: "POST",
+
+            headers: {
+
+                "Content-Type":
+                "application/x-www-form-urlencoded"
+
+            },
+
+            body: data
+
+        }
+
+    );
+
+    const json = await res.json();
+
+    if (json.access_token) {
+
+        TOKEN = json.access_token;
+
+        user_info.innerText = "Logged In";
+
+        loadTasks();
+
+        loadStats();
+
+    } else {
+
+        alert("Login failed");
+
+    }
+
+}
+
+
+
+async function createTask() {
+
+    if (!TOKEN)
+        return alert("Login first");
+
+    await fetch(
+
+        API + "/tasks",
+
+        {
+
+            method: "POST",
+
+            headers: {
+
+                "Content-Type": "application/json",
+
+                "Authorization":
+                "Bearer " + TOKEN
+
+            },
+
+            body: JSON.stringify({
+
+                title: title.value,
+
+                description: description.value,
+
+                deadline: deadline.value,
+
+                priority: priority.value
+
+            })
+
+        }
+
+    );
+
+    loadTasks();
+
+    loadStats();
+
+}
+
+
+
+async function loadTasks() {
+
+    if (!TOKEN)
+        return;
+
+    const res = await fetch(
+
+        API + "/tasks",
+
+        {
+
+            headers: {
+
+                "Authorization":
+                "Bearer " + TOKEN
+
+            }
+
+        }
+
+    );
+
+    const tasks = await res.json();
+
+    const tasksBox =
+        document.getElementById("tasks");
+
+    tasksBox.innerHTML = "";
+
+    if (tasks.length === 0) {
+
+        tasksBox.innerHTML =
+            "<i>No tasks</i>";
+
+        return;
+
+    }
+
+    tasks.forEach(task => {
+
+        tasksBox.innerHTML += `
+
+<div class="task">
+
+<h3>${task.title}</h3>
+
+<small>
+
+Priority:
+
+<b>${task.priority}</b>
+
+<br>
+
+Deadline:
+
+${task.deadline
+? task.deadline.replace("T"," ")
+: "-"}
+
+</small>
+
+<p>
+
+${task.description || ""}
+
+</p>
+
+<p>
+
+Status:
+
+<b>
+
+${task.completed
+? "Completed"
+: "Active"}
+
+</b>
+
+</p>
+
+<button
+
+class="complete"
+
+onclick="completeTask(${task.id})"
+
+>
+
+Complete
+
+</button>
+
+</div>
+
+`;
+
+    });
+
+}
+
+
+
+async function completeTask(id) {
+
+    await fetch(
+
+        API +
+        "/tasks/" +
+        id +
+        "/complete",
+
+        {
+
+            method: "POST",
+
+            headers: {
+
+                "Authorization":
+                "Bearer " + TOKEN
+
+            }
+
+        }
+
+    );
+
+    loadTasks();
+
+    loadStats();
+
+}
+
+
+
+async function loadStats() {
+
+    if (!TOKEN)
+        return;
+
+    const res = await fetch(
+
+        API + "/stats",
+
+        {
+
+            headers: {
+
+                "Authorization":
+                "Bearer " + TOKEN
+
+            }
+
+        }
+
+    );
+
+    const data =
+        await res.json();
+
+    document.getElementById(
+        "stats"
+    ).innerHTML = `
+
+Completed:
+
+<b>
+
+${data.completed_tasks ?? 0}
+
+</b>
+
+<br>
+
+Total:
+
+<b>
+
+${data.total_tasks ?? 0}
+
+</b>
+
+`;
+
+}
+
+</script>
+
+
+
+</body>
+
+</html>
