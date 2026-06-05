@@ -3,3 +3,7 @@ uvicorn
 sqlalchemy
 pymysql
 pydantic
+passlib
+python-jose[cryptography]
+passlib[bcrypt]
+Pylance

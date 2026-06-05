@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<title>Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body{
+font-family:Arial;
+background:linear-gradient(135deg,#0f2027,#203a43,#2c5364);
+color:#eee;
+max-width:1000px;
+margin:auto;
+padding:20px;
+}
+button{
+padding:10px;
+margin:5px;
+border:none;
+border-radius:6px;
+background:#00bcd4;
+font-weight:bold;
+}
+.box{
+background:rgba(0,0,0,.45);
+padding:20px;
+border-radius:10px;
+margin-top:10px;
+}
+</style>
+</head>
+<body>
+
+<h1>Dashboard керівника</h1>
+
+<button onclick="stats()">Статистика</button>
+<button onclick="employees()">Працівники</button>
+<button onclick="overdue()">Прострочені</button>
+<button onclick="workload()">Навантаження</button>
+
+<div class="box">
+<div id="chartContainer">
+    <canvas id="chart"></canvas>
+</div>
+<div id="content"></div>
+</div>
+
+<script>
+const API="http://127.0.0.1:8000";
+const TOKEN=localStorage.getItem("token");
+let chart=null;
+
+async function employees(){
+hideChart();
+const r=await fetch(API+"/employees",{
+headers:{Authorization:"Bearer "+TOKEN}
+});
+const d=await r.json();
+content.innerHTML=d.map(x=>`<p>${x.full_name} (${x.department})</p>`).join("");
+}
+
+async function stats(){
+const r=await fetch(API+"/manager/statistics",{
+headers:{Authorization:"Bearer "+TOKEN}
+});
+const d=await r.json();
+
+content.innerHTML=d.map(x=>`
+<p>${x.employee}: ${x.completed_tasks}/${x.total_tasks} (${x.efficiency}%)</p>
+`).join("");
+
+draw(
+d.map(x=>x.employee),
+d.map(x=>x.efficiency),
+"bar"
+);
+}
+
+async function overdue(){
+hideChart();
+const r=await fetch(API+"/manager/overdue",{
+headers:{Authorization:"Bearer "+TOKEN}
+});
+const d=await r.json();
+
+content.innerHTML=d.map(x=>`
+<p>${x.title} : ${x.deadline}</p>
+`).join("");
+}
+
+async function workload(){
+const r=await fetch(API+"/manager/workload",{
+headers:{Authorization:"Bearer "+TOKEN}
+});
+
+const d=await r.json();
+
+draw(
+d.map(x=>x.employee),
+d.map(x=>x.active_tasks),
+"pie"
+);
+}
+function hideChart(){
+    if(chart){
+        chart.destroy();
+        chart = null;
+    }
+
+    document.getElementById("chartContainer").style.display = "none";
+}
+function draw(labels,data,type){
+document.getElementById("chartContainer").style.display = "block";
+if(chart){
+chart.destroy();
+}
+
+chart=new Chart(
+document.getElementById("chart"),
+{
+type:type,
+data:{
+labels:labels,
+datasets:[{data:data}]
+}
+}
+);
+}
+</script>
+
+</body>
+</html>
